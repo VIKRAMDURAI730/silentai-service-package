@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SilentAI Control Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-6 font-sans">
+    <div class="max-w-4xl mx-auto space-y-6">
+        <header class="border-b border-slate-800 pb-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-white tracking-wide">SilentAI Gateway</h1>
+                <p class="text-xs text-slate-400">Universal Single-Number Telephony Router</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800">
+                System Active
+            </span>
+        </header>
+
+        <div class="bg-slate-800 rounded-xl p-6 border border-slate-700 space-y-4">
+            <h2 class="text-lg font-semibold text-slate-200">Phone Number Behavior Mode</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button id="btnSilent" onclick="setMode('silent')" class="p-4 rounded-lg border text-left transition flex flex-col justify-between">
+                    <div>
+                        <div class="font-bold text-base mb-1">Mode 1: Silent Call</div>
+                        <p class="text-xs text-slate-400">Answers immediately. Zero audio, no announcements. Minimum server resources.</p>
+                    </div>
+                    <span id="badgeSilent" class="mt-4 text-xs font-semibold px-2 py-0.5 rounded w-max">Active</span>
+                </button>
+                <button id="btnVoice" onclick="setMode('voice')" class="p-4 rounded-lg border text-left transition flex flex-col justify-between">
+                    <div>
+                        <div class="font-bold text-base mb-1">Mode 2: AI Voice Chat</div>
+                        <p class="text-xs text-slate-400">Natural voice conversation. Gemini 2.5 real-time pipeline with Tamil & English.</p>
+                    </div>
+                    <span id="badgeVoice" class="mt-4 text-xs font-semibold px-2 py-0.5 rounded w-max">Standby</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-xl p-6 border border-slate-700 space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-lg font-semibold text-slate-200">Call Logs</h2>
+                <button onclick="refreshLogs()" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-slate-300">Refresh</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-900 text-slate-400 uppercase font-mono">
+                        <tr>
+                            <th class="p-3">Call SID</th>
+                            <th class="p-3">Caller</th>
+                            <th class="p-3">Mode</th>
+                            <th class="p-3">Duration</th>
+                            <th class="p-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTable" class="divide-y divide-slate-700"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'silent';
+
+        async function init() {
+            const res = await fetch('/api/settings?caller=default');
+            const data = await res.json();
+            currentMode = data.mode;
+            updateUI();
+            refreshLogs();
+        }
+
+        async function setMode(mode) {
+            currentMode = mode;
+            await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ caller: 'default', mode: mode, language: 'en-IN' })
+            });
+            updateUI();
+        }
+
+        function updateUI() {
+            const btnSilent = document.getElementById('btnSilent');
+            const btnVoice = document.getElementById('btnVoice');
+            const badgeSilent = document.getElementById('badgeSilent');
+            const badgeVoice = document.getElementById('badgeVoice');
+
+            if (currentMode === 'silent') {
+                btnSilent.className = 'p-4 rounded-lg border-2 border-emerald-500 bg-slate-900/50 flex flex-col justify-between';
+                btnVoice.className = 'p-4 rounded-lg border border-slate-700 bg-slate-800 hover:border-slate-600 flex flex-col justify-between';
+                badgeSilent.className = 'mt-4 text-xs font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400';
+                badgeSilent.innerText = 'Active Mode';
+                badgeVoice.className = 'mt-4 text-xs font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-400';
+                badgeVoice.innerText = 'Disabled';
+            } else {
+                btnVoice.className = 'p-4 rounded-lg border-2 border-indigo-500 bg-slate-900/50 flex flex-col justify-between';
+                btnSilent.className = 'p-4 rounded-lg border border-slate-700 bg-slate-800 hover:border-slate-600 flex flex-col justify-between';
+                badgeVoice.className = 'mt-4 text-xs font-semibold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400';
+                badgeVoice.innerText = 'Active Mode';
+                badgeSilent.className = 'mt-4 text-xs font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-400';
+                badgeSilent.innerText = 'Disabled';
+            }
+        }
+
+        async function refreshLogs() {
+            const res = await fetch('/api/logs');
+            const logs = await res.json();
+            const tbody = document.getElementById('logsTable');
+            tbody.innerHTML = logs.map(l => `
+                <tr class="hover:bg-slate-750">
+                    <td class="p-3 font-mono">${l.call_sid.substring(0, 10)}...</td>
+                    <td class="p-3">${l.caller}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-xs ${l.mode === 'silent' ? 'bg-emerald-950 text-emerald-300' : 'bg-indigo-950 text-indigo-300'}">${l.mode}</span></td>
+                    <td class="p-3 font-mono">${l.duration}s</td>
+                    <td class="p-3">${l.status}</td>
+                </tr>
+            `).join('');
+        }
+
+        init();
+    </script>
+</body>
+</html>
